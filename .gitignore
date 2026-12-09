@@ -1,0 +1,19 @@
+# Dependencias y builds
+node_modules
+dist
+dist-ssr
+*.local
+
+# Entorno y secretos (nunca subir claves)
+.env
+.env.*
+!.env.example
+
+# Editor / sistema
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.log
+coverage
