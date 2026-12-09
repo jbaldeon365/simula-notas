@@ -15,6 +15,9 @@ export type Reglas = {
   redondeoFinal: boolean // true: promedio final entero; false: 2 decimales
 }
 
+// asegurado: aprueba aunque saque 0 en lo pendiente; imposible: no aprueba ni con la nota máxima.
+export type Estado = 'asegurado' | 'posible' | 'imposible'
+
 const EPS = 1e-9
 
 // Redondeo "medio arriba" (12.5 -> 13). EPS absorbe el error de coma flotante.
@@ -53,4 +56,46 @@ export function validarPesos(raiz: Nodo[]): string[] {
   }
   revisar(raiz, 'Curso')
   return errores
+}
+
+function existeHoja(nodos: Nodo[], id: string): boolean {
+  return nodos.some((n) => (n.hijos?.length ? existeHoja(n.hijos, id) : n.id === id))
+}
+
+// Copia del árbol con la nota de la hoja `id` fijada en `nota`.
+function conNota(nodos: Nodo[], id: string, nota: number): Nodo[] {
+  return nodos.map((n) => {
+    if (n.id === id) return { ...n, nota }
+    return n.hijos ? { ...n, hijos: conNota(n.hijos, id, nota) } : n
+  })
+}
+
+// Copia del árbol con todas las hojas pendientes fijadas en `valor`.
+function rellenarPendientes(nodos: Nodo[], valor: number): Nodo[] {
+  return nodos.map((n) => {
+    if (n.hijos?.length) return { ...n, hijos: rellenarPendientes(n.hijos, valor) }
+    return n.nota === undefined ? { ...n, nota: valor } : n
+  })
+}
+
+// Nota mínima (en pasos de 0.01) que necesitas en la hoja `id` para llegar a `meta`.
+// Devuelve 0 si ya llegas sin esa nota y null si ni con `notaMaxima` llegas.
+// Las demás hojas deben tener nota; si no, lanza error.
+export function notaNecesaria(raiz: Nodo[], id: string, meta: number, reglas: Reglas, notaMaxima: number): number | null {
+  if (!existeHoja(raiz, id)) throw new Error(`No existe la evaluación "${id}"`)
+  for (let i = 0; i <= notaMaxima * 100; i++) {
+    const nota = i / 100
+    if (promedio(conNota(raiz, id, nota), reglas) >= meta) return nota
+  }
+  return null
+}
+
+// Resultado posible del curso: promedio con 0 en lo pendiente (mínimo) y con la nota máxima (máximo).
+export function veredicto(raiz: Nodo[], reglas: Reglas, notaMaxima: number): { estado: Estado; minimo: number; maximo: number } {
+  const minimo = promedio(rellenarPendientes(raiz, 0), reglas)
+  const maximo = promedio(rellenarPendientes(raiz, notaMaxima), reglas)
+  let estado: Estado = 'posible'
+  if (minimo >= reglas.notaMinima) estado = 'asegurado'
+  else if (maximo < reglas.notaMinima) estado = 'imposible'
+  return { estado, minimo, maximo }
 }
